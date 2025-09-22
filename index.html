@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Item List Cleaner</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      padding: 20px;
+      margin: 0;
+    }
+    textarea {
+      width: 100%;
+      height: 200px;
+      font-size: 14px;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      resize: vertical;
+    }
+    button {
+      background: #0078d7;
+      color: white;
+      border: none;
+      padding: 10px 15px;
+      margin-top: 10px;
+      font-size: 14px;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+    button:hover {
+      background: #005ea6;
+    }
+    /* Overlay styling */
+    #overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.7);
+      display: none;
+      justify-content: center;
+      align-items: center;
+    }
+    #overlayContent {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      max-height: 80%;
+      overflow-y: auto;
+      width: 400px;
+    }
+    .itemRow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 0;
+      border-bottom: 1px solid #eee;
+    }
+    .copyBtn {
+      background: #28a745;
+      padding: 4px 8px;
+      font-size: 12px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .copyBtn:hover {
+      background: #1f7d34;
+    }
+    #closeOverlay {
+      float: right;
+      background: #dc3545;
+    }
+  </style>
+</head>
+<body>
+  <h2>Item List Cleaner</h2>
+  <p>Paste your list with rarities below:</p>
+  <textarea id="inputList"></textarea><br>
+  <button onclick="generateList()">Generate List</button>
+
+  <!-- Overlay -->
+  <div id="overlay">
+    <div id="overlayContent">
+      <button id="closeOverlay" onclick="closeOverlay()">Close ✖</button>
+      <h3>Cleaned Item List</h3>
+      <div id="outputList"></div>
+    </div>
+  </div>
+
+  <script>
+    function generateList() {
+      const rawText = document.getElementById("inputList").value.trim();
+      const lines = rawText.split(/\n/);
+      const outputList = document.getElementById("outputList");
+      outputList.innerHTML = "";
+
+      // Words that signal rarity and should be ignored
+      const rarityWords = ["Common", "Uncommon", "Rare", "Very", "Legendary", "Epic"];
+
+      lines.forEach(line => {
+        const parts = line.trim().split(/\s+/); 
+        const filtered = parts.filter(word => !rarityWords.includes(word));
+        if (filtered.length > 0) {
+          const itemName = filtered.join(" ");
+          if (itemName.trim() !== "") {
+            const row = document.createElement("div");
+            row.className = "itemRow";
+            row.innerHTML = `
+              <span>${itemName}</span>
+              <button class="copyBtn" onclick="copyText('${itemName}')">Copy</button>
+            `;
+            outputList.appendChild(row);
+          }
+        }
+      });
+
+      document.getElementById("overlay").style.display = "flex";
+    }
+
+    function copyText(text) {
+      navigator.clipboard.writeText(text);
+      alert("Copied: " + text);
+    }
+
+    function closeOverlay() {
+      document.getElementById("overlay").style.display = "none";
+    }
+  </script>
+</body>
+</html>
