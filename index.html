@@ -76,11 +76,33 @@
     #controlButtons {
       margin: 10px 0;
     }
+    #counter {
+      font-weight: bold;
+      margin: 10px 0;
+      padding: 5px 10px;
+      border-radius: 5px;
+      display: inline-block;
+    }
+    /* Progress bar styles */
+    #progressBarContainer {
+      width: 100%;
+      background: #ddd;
+      border-radius: 6px;
+      height: 20px;
+      margin: 10px 0;
+      overflow: hidden;
+    }
+    #progressBar {
+      height: 100%;
+      width: 0%;
+      background: #28a745;
+      transition: width 0.3s ease;
+    }
   </style>
 </head>
 <body>
   <h2>Item List Cleaner</h2>
-  <p>Paste your list with rarities below:</p>
+  <p>Paste the full bingo list from the bingo card generator here and it will remove all of the rarities and turn it into a managable list to impliment into a custom template on bingomc.</p>
   <textarea id="inputList"></textarea><br>
   <button onclick="generateList()">Generate List</button>
 
@@ -95,23 +117,63 @@
         <button onclick="redoLast()">Redo</button>
       </div>
 
+      <div id="counter"></div>
+      <div id="progressBarContainer">
+        <div id="progressBar"></div>
+      </div>
+
       <div id="outputList"></div>
     </div>
   </div>
 
   <script>
-    let lastDeleted = null; // store last deleted row for redo
+    let deletedStack = []; // store multiple deleted items for redo
     let canClickNext = true; // prevent double-click spam
+    let totalItems = 0; // starting number of items
+
+    function updateCounter() {
+      const remaining = document.querySelectorAll("#outputList .itemRow").length;
+      const counter = document.getElementById("counter");
+      counter.textContent = remaining + " items left";
+
+      // Colour logic
+      if (remaining > totalItems * 0.5) {
+        counter.style.backgroundColor = "#28a745"; // green
+        counter.style.color = "white";
+      } else if (remaining > totalItems * 0.25) {
+        counter.style.backgroundColor = "#fd7e14"; // orange
+        counter.style.color = "white";
+      } else {
+        counter.style.backgroundColor = "#dc3545"; // red
+        counter.style.color = "white";
+      }
+
+      // Progress bar update
+      const progress = ((totalItems - remaining) / totalItems) * 100;
+      const progressBar = document.getElementById("progressBar");
+      progressBar.style.width = progress + "%";
+
+      // Match colours with counter
+      if (remaining > totalItems * 0.5) {
+        progressBar.style.background = "#28a745";
+      } else if (remaining > totalItems * 0.25) {
+        progressBar.style.background = "#fd7e14";
+      } else {
+        progressBar.style.background = "#dc3545";
+      }
+    }
 
     function generateList() {
       const rawText = document.getElementById("inputList").value.trim();
       const lines = rawText.split(/\n/);
       const outputList = document.getElementById("outputList");
       outputList.innerHTML = "";
+      deletedStack = []; // reset history
 
       // Words that signal rarity and should be ignored
       const rarityWords = ["Common", "Uncommon", "Rare", "Very", "Legendary", "Epic"];
 
+      let itemCount = 0;
       lines.forEach((line, index) => {
         const parts = line.trim().split(/\s+/); 
         const filtered = parts.filter(word => !rarityWords.includes(word));
@@ -130,22 +192,26 @@
             btn.textContent = "Copy";
             btn.onclick = () => {
               navigator.clipboard.writeText(itemName);
-              saveLastDeleted(row, itemName, index);
+              saveDeleted(row, itemName, index);
               row.remove();
+              updateCounter();
             };
 
             row.appendChild(span);
             row.appendChild(btn);
             outputList.appendChild(row);
+            itemCount++;
           }
         }
       });
 
+      totalItems = itemCount;
       document.getElementById("overlay").style.display = "flex";
+      updateCounter();
     }
 
-    function saveLastDeleted(row, itemName, index) {
-      lastDeleted = { itemName, index, html: row.outerHTML };
+    function saveDeleted(row, itemName, index) {
+      deletedStack.push({ itemName, index });
     }
 
     function copyNext() {
@@ -154,8 +220,9 @@
       if (firstRow) {
         const itemName = firstRow.querySelector("span").textContent;
         navigator.clipboard.writeText(itemName);
-        saveLastDeleted(firstRow, itemName, parseInt(firstRow.dataset.index));
+        saveDeleted(firstRow, itemName, parseInt(firstRow.dataset.index));
         firstRow.remove();
+        updateCounter();
 
         // small delay to prevent accidental double clicks
         canClickNext = false;
@@ -164,7 +231,9 @@
     }
 
     function redoLast() {
-      if (!lastDeleted) return;
+      if (deletedStack.length === 0) return;
+
+      const lastDeleted = deletedStack.pop();
       const outputList = document.getElementById("outputList");
       const rows = Array.from(outputList.querySelectorAll(".itemRow"));
       const insertBefore = rows.find(r => parseInt(r.dataset.index) > lastDeleted.index);
@@ -182,8 +251,9 @@
       btn.textContent = "Copy";
       btn.onclick = () => {
         navigator.clipboard.writeText(lastDeleted.itemName);
-        saveLastDeleted(row, lastDeleted.itemName, lastDeleted.index);
+        saveDeleted(row, lastDeleted.itemName, lastDeleted.index);
         row.remove();
+        updateCounter();
       };
 
       row.appendChild(span);
@@ -195,7 +265,7 @@
         outputList.appendChild(row);
       }
 
-      lastDeleted = null; // only redo once
+      updateCounter();
     }
 
     function closeOverlay() {
