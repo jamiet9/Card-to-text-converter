@@ -24,7 +24,7 @@
       color: white;
       border: none;
       padding: 10px 15px;
-      margin-top: 10px;
+      margin: 5px 5px 10px 0;
       font-size: 14px;
       cursor: pointer;
       border-radius: 6px;
@@ -73,6 +73,9 @@
       float: right;
       background: #dc3545;
     }
+    #controlButtons {
+      margin: 10px 0;
+    }
   </style>
 </head>
 <body>
@@ -86,11 +89,20 @@
     <div id="overlayContent">
       <button id="closeOverlay" onclick="closeOverlay()">Close ✖</button>
       <h3>Cleaned Item List</h3>
+
+      <div id="controlButtons">
+        <button onclick="copyNext()" id="copyNextBtn">Copy Next</button>
+        <button onclick="redoLast()">Redo</button>
+      </div>
+
       <div id="outputList"></div>
     </div>
   </div>
 
   <script>
+    let lastDeleted = null; // store last deleted row for redo
+    let canClickNext = true; // prevent double-click spam
+
     function generateList() {
       const rawText = document.getElementById("inputList").value.trim();
       const lines = rawText.split(/\n/);
@@ -100,7 +112,7 @@
       // Words that signal rarity and should be ignored
       const rarityWords = ["Common", "Uncommon", "Rare", "Very", "Legendary", "Epic"];
 
-      lines.forEach(line => {
+      lines.forEach((line, index) => {
         const parts = line.trim().split(/\s+/); 
         const filtered = parts.filter(word => !rarityWords.includes(word));
         if (filtered.length > 0) {
@@ -108,10 +120,22 @@
           if (itemName.trim() !== "") {
             const row = document.createElement("div");
             row.className = "itemRow";
-            row.innerHTML = `
-              <span>${itemName}</span>
-              <button class="copyBtn" onclick="copyText('${itemName}')">Copy</button>
-            `;
+            row.dataset.index = index; // track original order
+            
+            const span = document.createElement("span");
+            span.textContent = itemName;
+
+            const btn = document.createElement("button");
+            btn.className = "copyBtn";
+            btn.textContent = "Copy";
+            btn.onclick = () => {
+              navigator.clipboard.writeText(itemName);
+              saveLastDeleted(row, itemName, index);
+              row.remove();
+            };
+
+            row.appendChild(span);
+            row.appendChild(btn);
             outputList.appendChild(row);
           }
         }
@@ -120,9 +144,58 @@
       document.getElementById("overlay").style.display = "flex";
     }
 
-    function copyText(text) {
-      navigator.clipboard.writeText(text);
-      alert("Copied: " + text);
+    function saveLastDeleted(row, itemName, index) {
+      lastDeleted = { itemName, index, html: row.outerHTML };
+    }
+
+    function copyNext() {
+      if (!canClickNext) return;
+      const firstRow = document.querySelector("#outputList .itemRow");
+      if (firstRow) {
+        const itemName = firstRow.querySelector("span").textContent;
+        navigator.clipboard.writeText(itemName);
+        saveLastDeleted(firstRow, itemName, parseInt(firstRow.dataset.index));
+        firstRow.remove();
+
+        // small delay to prevent accidental double clicks
+        canClickNext = false;
+        setTimeout(() => { canClickNext = true; }, 500);
+      }
+    }
+
+    function redoLast() {
+      if (!lastDeleted) return;
+      const outputList = document.getElementById("outputList");
+      const rows = Array.from(outputList.querySelectorAll(".itemRow"));
+      const insertBefore = rows.find(r => parseInt(r.dataset.index) > lastDeleted.index);
+
+      // recreate row
+      const row = document.createElement("div");
+      row.className = "itemRow";
+      row.dataset.index = lastDeleted.index;
+
+      const span = document.createElement("span");
+      span.textContent = lastDeleted.itemName;
+
+      const btn = document.createElement("button");
+      btn.className = "copyBtn";
+      btn.textContent = "Copy";
+      btn.onclick = () => {
+        navigator.clipboard.writeText(lastDeleted.itemName);
+        saveLastDeleted(row, lastDeleted.itemName, lastDeleted.index);
+        row.remove();
+      };
+
+      row.appendChild(span);
+      row.appendChild(btn);
+
+      if (insertBefore) {
+        outputList.insertBefore(row, insertBefore);
+      } else {
+        outputList.appendChild(row);
+      }
+
+      lastDeleted = null; // only redo once
     }
 
     function closeOverlay() {
